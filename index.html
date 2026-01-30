@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>🎮 Quiz – Habilidades Relacionais</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron&display=swap');
+
+body{
+  margin:0;
+  font-family:'Orbitron',sans-serif;
+  background:radial-gradient(circle,#0f172a,#020617);
+  color:#e5e7eb;
+}
+
+.container{
+  max-width:520px;
+  margin:30px auto;
+  padding:20px;
+  border-radius:16px;
+  background:rgba(15,23,42,.9);
+  box-shadow:0 0 30px #38bdf8;
+}
+
+h1,h2,h3{text-align:center}
+
+input,select,button{
+  width:100%;
+  padding:12px;
+  margin:8px 0;
+  border-radius:10px;
+  border:none;
+  font-family:inherit;
+}
+
+button{
+  background:linear-gradient(90deg,#22d3ee,#38bdf8);
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.hidden{display:none}
+
+.top{
+  display:flex;
+  justify-content:space-between;
+  margin-bottom:10px;
+}
+
+#answers button{
+  background:#e5e7eb;
+  color:#020617;
+}
+
+.ranking{
+  margin-top:25px;
+  background:rgba(255,255,255,.1);
+  padding:15px;
+  border-radius:12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>🤝 Quiz da Boa Convivência</h1>
+
+<div id="start">
+<input id="name" placeholder="Digite seu nome">
+<select id="level">
+<option value="facil">🟢 Fácil</option>
+<option value="medio">🟡 Médio</option>
+<option value="dificil">🔴 Difícil</option>
+</select>
+<button onclick="startQuiz()">Iniciar Quiz</button>
+</div>
+
+<div id="quiz" class="hidden">
+<div class="top">
+<span id="timer">⏱ 30</span>
+<span id="score">⭐ 0</span>
+</div>
+<h2 id="question"></h2>
+<div id="answers"></div>
+</div>
+
+<div id="end" class="hidden">
+<h2>🎉 Fim do Quiz!</h2>
+<p id="finalScore"></p>
+<button onclick="location.reload()">Jogar novamente</button>
+</div>
+
+<div class="ranking">
+<h3>🏆 Ranking Geral</h3>
+<ul id="rankingList"></ul>
+</div>
+</div>
+
+<script>
+/* 🔥 FIREBASE CONFIG – CORRETO */
+const firebaseConfig = {
+  apiKey: "AIzaSyAyqPIhivM__fcIAY6Kz2uIsjAfNR5_iyU",
+  authDomain: "quiz-habilidades-relacionais.firebaseapp.com",
+  projectId: "quiz-habilidades-relacionais",
+  storageBucket: "quiz-habilidades-relacionais.firebasestorage.app",
+  messagingSenderId: "69662401987",
+  appId: "1:69662401987:web:aca1b439d83977a112c976"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+/* 📚 PERGUNTAS */
+const questions={
+facil:[
+{q:"Empatia é:",a:["Ignorar","Colocar-se no lugar do outro","Criticar"],c:1},
+{q:"Respeito significa:",a:["Valorizar diferenças","Mandar","Julgar"],c:0}
+],
+medio:[
+{q:"Escuta ativa é:",a:["Ouvir com atenção","Interromper","Ignorar"],c:0},
+{q:"Boa convivência exige:",a:["Diálogo","Autoritarismo","Silêncio"],c:0}
+],
+dificil:[
+{q:"Empatia no trabalho gera:",a:["Conflitos","Confiança","Isolamento"],c:1},
+{q:"Comunicação assertiva é:",a:["Clara e respeitosa","Agressiva","Passiva"],c:0}
+]
+};
+
+let current=0,score=0,timeLeft=30,timer,selected,userName;
+
+/* ▶ INICIAR QUIZ */
+function startQuiz(){
+  userName=document.getElementById("name").value.trim();
+  const level=document.getElementById("level").value;
+  if(!userName){alert("Digite seu nome");return;}
+  selected=questions[level];
+  current=0;score=0;
+  document.getElementById("score").innerText="⭐ 0";
+  document.getElementById("start").classList.add("hidden");
+  document.getElementById("quiz").classList.remove("hidden");
+  showQuestion();
+}
+
+/* ❓ PERGUNTA */
+function showQuestion(){
+  if(current>=selected.length){endQuiz();return;}
+  clearInterval(timer);
+  timeLeft=30;
+  document.getElementById("timer").innerText="⏱ 30";
+  timer=setInterval(()=>{
+    timeLeft--;
+    document.getElementById("timer").innerText="⏱ "+timeLeft;
+    if(timeLeft<=0){clearInterval(timer);current++;showQuestion();}
+  },1000);
+
+  const q=selected[current];
+  document.getElementById("question").innerText=q.q;
+  const answers=document.getElementById("answers");
+  answers.innerHTML="";
+  q.a.forEach((txt,i)=>{
+    const b=document.createElement("button");
+    b.innerText=txt;
+    b.onclick=()=>checkAnswer(i);
+    answers.appendChild(b);
+  });
+}
+
+/* ✔ RESPOSTA */
+function checkAnswer(i){
+  clearInterval(timer);
+  if(i===selected[current].c)score+=10;
+  document.getElementById("score").innerText="⭐ "+score;
+  current++;
+  showQuestion();
+}
+
+/* 🏁 FIM */
+function endQuiz(){
+  document.getElementById("quiz").classList.add("hidden");
+  document.getElementById("end").classList.remove("hidden");
+  document.getElementById("finalScore").innerText=`${userName}, você fez ${score} pontos`;
+  db.collection("ranking").add({nome:userName,pontos:score,data:new Date()});
+}
+
+/* 🏆 RANKING */
+const rankingList=document.getElementById("rankingList");
+db.collection("ranking").orderBy("pontos","desc").limit(10)
+.onSnapshot(snap=>{
+  rankingList.innerHTML="";
+  snap.forEach(doc=>{
+    const li=document.createElement("li");
+    li.textContent=`${doc.data().nome} - ${doc.data().pontos} pts`;
+    rankingList.appendChild(li);
+  });
+});
+</script>
+
+</body>
+</html>
